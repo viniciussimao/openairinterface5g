@@ -41,6 +41,8 @@
 #define MNC     "nrcelldu3gpp:mnc"
 #define SD      "nrcelldu3gpp:sd"
 #define SST     "nrcelldu3gpp:sst"
+#define PLMNINFOLIST "nrcelldu3gpp:pLMNInfoList"
+#define SSBSCS  "nrcelldu3gpp:ssbSubCarrierSpacing"
 
 typedef struct b {
   long int dl;
@@ -148,6 +150,7 @@ static int get_stats(char *buf, int debug, telnet_printfunc_t prnt)
 
     prnt("    \"NRCELLDU\": {\n");
     prnt("      \"" SSBFREQ "\": %ld,\n", *scc->downlinkConfigCommon->frequencyInfoDL->absoluteFrequencySSB);
+    prnt("      \"" SSBSCS "\": %u,\n", 15U << *scc->ssbSubcarrierSpacing);
     prnt("      \"" ARFCNDL "\": %ld,\n", frequencyInfoDL->absoluteFrequencyPointA);
     prnt("      \"" BWDL "\": %ld,\n", bw_mhz);
     prnt("      \"" ARFCNUL "\": %ld,\n", frequencyInfoUL->absoluteFrequencyPointA ? *frequencyInfoUL->absoluteFrequencyPointA : frequencyInfoDL->absoluteFrequencyPointA);
@@ -157,7 +160,20 @@ static int get_stats(char *buf, int debug, telnet_printfunc_t prnt)
     prnt("      \"" MCC "\": \"%03d\",\n", cell_info->plmn.mcc);
     prnt("      \"" MNC "\": \"%0*d\",\n", cell_info->plmn.mnc_digit_length, cell_info->plmn.mnc);
     prnt("      \"" SD  "\": %d,\n", cell_info->nssai[0].sd);
-    prnt("      \"" SST "\": %d\n", cell_info->nssai[0].sst);
+    prnt("      \"" SST "\": %d,\n", cell_info->nssai[0].sst);
+    // all S-NSSAIs of the cell, as in the pLMNInfoList of the NRCellDU (3GPP TS 28.541);
+    // sd and sst above keep the first one for existing O1 adapters
+    prnt("      \"" PLMNINFOLIST "\": [");
+    for (int i = 0; i < cell_info->num_ssi; ++i) {
+      prnt("%s\n        {\"mcc\": \"%03d\", \"mnc\": \"%0*d\", \"sst\": %d, \"sd\": %d}",
+           i == 0 ? "" : ",",
+           cell_info->plmn.mcc,
+           cell_info->plmn.mnc_digit_length,
+           cell_info->plmn.mnc,
+           cell_info->nssai[i].sst,
+           cell_info->nssai[i].sd);
+    }
+    prnt("\n      ]\n");
     prnt("    },\n");
     prnt("    \"device\": {\n");
     prnt("      \"gnbId\": %d,\n", sr->gNB_DU_id);
