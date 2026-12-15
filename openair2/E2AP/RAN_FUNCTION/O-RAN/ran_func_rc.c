@@ -844,6 +844,31 @@ static e2sm_rc_func_def_t fill_rc_ran_def_cucp(void)
   return def;
 }
 
+#ifdef NGRAN_GNB_DU
+/* DU da gNB dividida: anuncia só o CONTROL estilo 2, ação 6 "Slice-level
+ * PRB quota", porque o escalonador por slice fica na MAC. O REPORT e os
+ * outros estilos de CONTROL dependem do RRC, que fica na CU-CP. Sem MAC,
+ * a definição continua vazia, como no upstream. */
+static e2sm_rc_func_def_t fill_rc_ran_def_du(void)
+{
+  e2sm_rc_func_def_t def = fill_rc_ran_def_null();
+  if (!node_has_mac())
+    return def;
+
+  // RAN Function Definition for CONTROL
+  // Optional
+  // 9.2.2.5
+  def.ctrl = calloc(1, sizeof(ran_func_def_ctrl_t));
+  AssertFatal(def.ctrl != NULL, "Memory exhausted");
+  def.ctrl->sz_seq_ctrl_style = 1;
+  def.ctrl->seq_ctrl_style = calloc(def.ctrl->sz_seq_ctrl_style, sizeof(seq_ctrl_style_t));
+  AssertFatal(def.ctrl->seq_ctrl_style != NULL, "Memory exhausted");
+  fill_rc_radio_resource_ctrl(&def.ctrl->seq_ctrl_style[0]);
+
+  return def;
+}
+#endif
+
 typedef e2sm_rc_func_def_t (*fp_rc_func_def)(void);
 
 static const fp_rc_func_def ran_def_rc[END_NGRAN_NODE_TYPE] =
@@ -855,7 +880,11 @@ static const fp_rc_func_def ran_def_rc[END_NGRAN_NODE_TYPE] =
   NULL,
   fill_rc_ran_def_cu,
   NULL,
+#ifdef NGRAN_GNB_DU
+  fill_rc_ran_def_du, // DU: only CONTROL style 2, action 6 (Slice-level PRB quota)
+#else
   fill_rc_ran_def_null, // DU - at the moment, no Service is supported
+#endif
   NULL,
   fill_rc_ran_def_cucp,
   fill_rc_ran_def_null, // CU-UP - at the moment, no Service is supported
